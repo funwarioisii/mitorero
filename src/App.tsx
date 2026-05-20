@@ -328,35 +328,12 @@ export default function App() {
                 </div>
               </div>
               <div className="field dependencies-field">
-                <span>Blocks</span>
-                <div className="dependency-list">
-                  {editing.blocked_by_ids.length ? (
-                    editing.blocked_by_ids.map((id) => {
-                      const card = cards.find((candidate) => candidate.id === id);
-                      return (
-                        <div key={id} className="dependency-option readonly">
-                          <span />
-                          <span>
-                            {card ? (
-                              <button
-                                className="dependency-open"
-                                type="button"
-                                onClick={() => setEditing(card)}
-                              >
-                                {card.title}
-                              </button>
-                            ) : (
-                              <strong>{id}</strong>
-                            )}
-                            <small>{card ? `${card.status} · ${card.id}` : id}</small>
-                          </span>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <p>No blocked cards</p>
-                  )}
-                </div>
+                <span>Dependency tree</span>
+                <DependencyTree
+                  cards={cards}
+                  focusedId={editing.id}
+                  onSelect={(card) => setEditing(card)}
+                />
               </div>
             </div>
             <div className="field description-field">
@@ -637,6 +614,118 @@ function moveByDropTarget(cards: Card[], cardId: string, overId: string): Card[]
 
   if (active.status === target.status && sourceIndex === position) return null;
   return optimisticMove(cards, active.id, target.status, position);
+}
+
+function DependencyTree({
+  cards,
+  focusedId,
+  onSelect,
+}: {
+  cards: Card[];
+  focusedId: string;
+  onSelect: (card: Card) => void;
+}) {
+  const cardById = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
+
+  const component = useMemo(() => {
+    const visited = new Set<string>();
+    const queue: string[] = [focusedId];
+    while (queue.length) {
+      const id = queue.shift()!;
+      if (visited.has(id)) continue;
+      visited.add(id);
+      const card = cardById.get(id);
+      if (!card) continue;
+      for (const next of card.depends_on_ids) queue.push(next);
+      for (const next of card.blocked_by_ids) queue.push(next);
+    }
+    return visited;
+  }, [focusedId, cardById]);
+
+  const roots = useMemo(() => {
+    return Array.from(component)
+      .map((id) => cardById.get(id))
+      .filter((card): card is Card => Boolean(card))
+      .filter((card) => card.blocked_by_ids.every((id) => !component.has(id)))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }, [component, cardById]);
+
+  if (component.size <= 1) {
+    return <p className="dependency-tree-empty">No dependency chain</p>;
+  }
+
+  return (
+    <div className="dependency-tree">
+      {roots.map((root) => (
+        <DependencyTreeNode
+          key={root.id}
+          card={root}
+          cardById={cardById}
+          component={component}
+          focusedId={focusedId}
+          onSelect={onSelect}
+          path={new Set()}
+        />
+      ))}
+    </div>
+  );
+}
+
+function DependencyTreeNode({
+  card,
+  cardById,
+  component,
+  focusedId,
+  onSelect,
+  path,
+}: {
+  card: Card;
+  cardById: Map<string, Card>;
+  component: Set<string>;
+  focusedId: string;
+  onSelect: (card: Card) => void;
+  path: Set<string>;
+}) {
+  if (path.has(card.id)) {
+    return (
+      <div className="dep-tree-node">
+        <span className="dep-tree-title cycle">{card.title} ↻</span>
+      </div>
+    );
+  }
+  const nextPath = new Set(path);
+  nextPath.add(card.id);
+  const children = card.depends_on_ids
+    .filter((id) => component.has(id))
+    .map((id) => cardById.get(id))
+    .filter((c): c is Card => Boolean(c));
+
+  return (
+    <div className="dep-tree-node">
+      <button
+        type="button"
+        className={card.id === focusedId ? "dep-tree-title focused" : "dep-tree-title"}
+        onClick={() => onSelect(card)}
+      >
+        {card.title}
+      </button>
+      {children.length ? (
+        <div className="dep-tree-children">
+          {children.map((child) => (
+            <DependencyTreeNode
+              key={child.id}
+              card={child}
+              cardById={cardById}
+              component={component}
+              focusedId={focusedId}
+              onSelect={onSelect}
+              path={nextPath}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function optimisticMove(cards: Card[], cardId: string, status: Status, position: number): Card[] {

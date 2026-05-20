@@ -457,6 +457,67 @@ button {
   margin-top: 2px;
 }
 
+.dependency-tree {
+  background: #ffffff;
+  border: 1px solid #ccd5dd;
+  border-radius: 6px;
+  max-height: 132px;
+  overflow: auto;
+  padding: 8px 10px;
+}
+
+.dependency-tree-empty {
+  background: #ffffff;
+  border: 1px dashed #d7dde3;
+  border-radius: 6px;
+  color: #8a97a3;
+  font-size: 13px;
+  margin: 0;
+  padding: 10px;
+  text-align: center;
+}
+
+.dep-tree-node {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.dep-tree-children {
+  border-left: 1px dashed #c8d2dc;
+  margin-left: 8px;
+  padding-left: 12px;
+}
+
+.dep-tree-title {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #192026;
+  display: inline-block;
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 2px 6px;
+  text-align: left;
+}
+
+button.dep-tree-title:hover {
+  background: #e7edf2;
+  color: #275f9f;
+}
+
+.dep-tree-title.focused {
+  background: #275f9f;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.dep-tree-title.cycle {
+  color: #8a97a3;
+  font-style: italic;
+}
+
 .description-field {
   display: flex;
   flex-direction: column;
