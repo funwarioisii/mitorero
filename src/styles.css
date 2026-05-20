@@ -535,6 +535,54 @@ button {
   width: auto !important;
 }
 
+.graph-legend {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #cdd6df;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 12px;
+  padding: 8px 12px;
+}
+
+.graph-legend-item {
+  align-items: center;
+  color: #526271;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.graph-legend-swatch {
+  border: 1px solid #cdd6df;
+  border-radius: 3px;
+  display: inline-block;
+  height: 14px;
+  width: 14px;
+}
+
+.graph-legend-swatch.status-todo {
+  background: #ffffff;
+  border-color: #cdd6df;
+}
+
+.graph-legend-swatch.status-doing {
+  background: #e8f6ee;
+  border-color: #2d8a59;
+}
+
+.graph-legend-swatch.status-done {
+  background: #eef2f5;
+  border-color: #c8d2dc;
+}
+
+.graph-legend-swatch.focused {
+  background: #275f9f;
+  border-color: #275f9f;
+}
+
 .dependency-tree-empty {
   background: #ffffff;
   border: 1px dashed #d7dde3;
@@ -563,6 +611,18 @@ button {
 
 .rf-card-node:hover {
   border-color: #275f9f;
+}
+
+.rf-card-node.status-doing {
+  background: #e8f6ee;
+  border-color: #2d8a59;
+  color: #1f5d3d;
+}
+
+.rf-card-node.status-done {
+  background: #eef2f5;
+  border-color: #c8d2dc;
+  color: #8a97a3;
 }
 
 .rf-card-node.focused {
