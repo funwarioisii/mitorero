@@ -72,6 +72,7 @@ export default function App() {
     done: emptyDraft,
   });
   const [editing, setEditing] = useState<Card | null>(null);
+  const [modalView, setModalView] = useState<"detail" | "graph">("detail");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
@@ -109,6 +110,10 @@ export default function App() {
     return () => {
       document.body.classList.remove("modal-open");
     };
+  }, [editing]);
+
+  useEffect(() => {
+    if (!editing) setModalView("detail");
   }, [editing]);
 
   async function createCard(status: Status, event: FormEvent) {
@@ -286,130 +291,152 @@ export default function App() {
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setEditing(null)}>
           <form className="modal" onSubmit={updateCard} onMouseDown={(event) => event.stopPropagation()}>
             <div className="modal-header">
+              <div className="modal-tabs" role="tablist" aria-label="Modal view">
+                <button
+                  className={modalView === "detail" ? "modal-tab selected" : "modal-tab"}
+                  type="button"
+                  role="tab"
+                  aria-selected={modalView === "detail"}
+                  onClick={() => setModalView("detail")}
+                >
+                  Detail
+                </button>
+                <button
+                  className={modalView === "graph" ? "modal-tab selected" : "modal-tab"}
+                  type="button"
+                  role="tab"
+                  aria-selected={modalView === "graph"}
+                  onClick={() => setModalView("graph")}
+                >
+                  Graph
+                </button>
+              </div>
               <button className="icon-button" type="button" onClick={() => setEditing(null)} aria-label="Close">
                 <X size={18} />
               </button>
             </div>
-            <label className="field">
-              <span>ID</span>
-              <input value={editing.id} readOnly />
-            </label>
-            <label className="field">
-              <span>Title</span>
-              <input
-                value={editing.title}
-                onChange={(event) => setEditing({ ...editing, title: event.target.value })}
-                autoFocus
-              />
-            </label>
-            <div className="dependencies-grid">
-              <div className="field dependencies-field">
-                <span>Depends on</span>
-                <div className="dependency-list">
-                  {cards.filter((card) => card.id !== editing.id).length ? (
-                    cards
-                      .filter((card) => card.id !== editing.id)
-                      .map((card) => {
-                        const checked = editing.depends_on_ids.includes(card.id);
-                        return (
-                          <label key={card.id} className="dependency-option">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleDependency(card.id)}
-                            />
-                            <span>
-                              <button
-                                className="dependency-open"
-                                type="button"
-                                onClick={(event) => {
-                                  event.preventDefault();
-                                  setEditing(card);
-                                }}
-                              >
-                                {card.title}
-                              </button>
-                              <small>{card.status} · {card.id}</small>
-                            </span>
-                          </label>
-                        );
-                      })
-                  ) : (
-                    <p>No other cards</p>
-                  )}
+            {modalView === "detail" ? (
+              <div className="modal-body detail-view">
+                <label className="field">
+                  <span>ID</span>
+                  <input value={editing.id} readOnly />
+                </label>
+                <label className="field">
+                  <span>Title</span>
+                  <input
+                    value={editing.title}
+                    onChange={(event) => setEditing({ ...editing, title: event.target.value })}
+                    autoFocus
+                  />
+                </label>
+                <div className="field dependencies-field">
+                  <span>Depends on</span>
+                  <div className="dependency-list">
+                    {cards.filter((card) => card.id !== editing.id).length ? (
+                      cards
+                        .filter((card) => card.id !== editing.id)
+                        .map((card) => {
+                          const checked = editing.depends_on_ids.includes(card.id);
+                          return (
+                            <label key={card.id} className="dependency-option">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleDependency(card.id)}
+                              />
+                              <span>
+                                <button
+                                  className="dependency-open"
+                                  type="button"
+                                  onClick={(event) => {
+                                    event.preventDefault();
+                                    setEditing(card);
+                                  }}
+                                >
+                                  {card.title}
+                                </button>
+                                <small>{card.status} · {card.id}</small>
+                              </span>
+                            </label>
+                          );
+                        })
+                    ) : (
+                      <p>No other cards</p>
+                    )}
+                  </div>
+                </div>
+                <div className="field description-field">
+                  <div className="description-header">
+                    <span>Description <em>Markdown</em></span>
+                    <div className="description-toggle" role="tablist" aria-label="Description mode">
+                      <button
+                        className={descriptionMode === "edit" ? "selected" : ""}
+                        type="button"
+                        role="tab"
+                        aria-selected={descriptionMode === "edit"}
+                        onClick={() => setDescriptionMode("edit")}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className={descriptionMode === "preview" ? "selected" : ""}
+                        type="button"
+                        role="tab"
+                        aria-selected={descriptionMode === "preview"}
+                        onClick={() => setDescriptionMode("preview")}
+                      >
+                        Preview
+                      </button>
+                    </div>
+                  </div>
+                  <div className={descriptionMode === "preview" ? "markdown-workspace previewing" : "markdown-workspace"}>
+                    <label className="markdown-editor">
+                      <span>Edit</span>
+                      <textarea
+                        value={editing.description ?? ""}
+                        onChange={(event) => setEditing({ ...editing, description: event.target.value })}
+                        spellCheck={false}
+                      />
+                    </label>
+                    <section className="markdown-preview-pane" aria-label="Markdown preview">
+                      <span>Preview</span>
+                      <div className="markdown-preview">
+                        {editing.description?.trim() ? (
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{editing.description}</ReactMarkdown>
+                        ) : (
+                          <p className="preview-empty">No description</p>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                </div>
+                <div className="field">
+                  <span>Status</span>
+                  <div className="status-options" role="radiogroup" aria-label="Status">
+                    {columns.map((column) => (
+                      <button
+                        key={column.status}
+                        className={editing.status === column.status ? "status-option selected" : "status-option"}
+                        type="button"
+                        role="radio"
+                        aria-checked={editing.status === column.status}
+                        onClick={() => setEditing({ ...editing, status: column.status })}
+                      >
+                        {column.title}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-              <div className="field dependencies-field">
-                <span>Dependency tree</span>
+            ) : (
+              <div className="modal-body graph-view">
                 <DependencyTree
                   cards={cards}
                   focusedId={editing.id}
                   onSelect={(card) => setEditing(card)}
                 />
               </div>
-            </div>
-            <div className="field description-field">
-              <div className="description-header">
-                <span>Description <em>Markdown</em></span>
-                <div className="description-toggle" role="tablist" aria-label="Description mode">
-                  <button
-                    className={descriptionMode === "edit" ? "selected" : ""}
-                    type="button"
-                    role="tab"
-                    aria-selected={descriptionMode === "edit"}
-                    onClick={() => setDescriptionMode("edit")}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className={descriptionMode === "preview" ? "selected" : ""}
-                    type="button"
-                    role="tab"
-                    aria-selected={descriptionMode === "preview"}
-                    onClick={() => setDescriptionMode("preview")}
-                  >
-                    Preview
-                  </button>
-                </div>
-              </div>
-              <div className={descriptionMode === "preview" ? "markdown-workspace previewing" : "markdown-workspace"}>
-                <label className="markdown-editor">
-                  <span>Edit</span>
-                  <textarea
-                    value={editing.description ?? ""}
-                    onChange={(event) => setEditing({ ...editing, description: event.target.value })}
-                    spellCheck={false}
-                  />
-                </label>
-                <section className="markdown-preview-pane" aria-label="Markdown preview">
-                  <span>Preview</span>
-                  <div className="markdown-preview">
-                    {editing.description?.trim() ? (
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{editing.description}</ReactMarkdown>
-                    ) : (
-                      <p className="preview-empty">No description</p>
-                    )}
-                  </div>
-                </section>
-              </div>
-            </div>
-            <div className="field">
-              <span>Status</span>
-              <div className="status-options" role="radiogroup" aria-label="Status">
-                {columns.map((column) => (
-                  <button
-                    key={column.status}
-                    className={editing.status === column.status ? "status-option selected" : "status-option"}
-                    type="button"
-                    role="radio"
-                    aria-checked={editing.status === column.status}
-                    onClick={() => setEditing({ ...editing, status: column.status })}
-                  >
-                    {column.title}
-                  </button>
-                ))}
-              </div>
-            </div>
+            )}
             <div className="modal-actions">
               <button className="danger-button" type="button" onClick={() => deleteCard(editing.id)}>
                 <Trash2 size={16} />
@@ -628,8 +655,8 @@ function moveByDropTarget(cards: Card[], cardId: string, overId: string): Card[]
   return optimisticMove(cards, active.id, target.status, position);
 }
 
-const NODE_WIDTH = 180;
-const NODE_HEIGHT = 44;
+const NODE_WIDTH = 200;
+const NODE_HEIGHT = 60;
 
 type CardNodeData = { title: string; focused: boolean };
 
@@ -647,7 +674,7 @@ const nodeTypes = { card: CardNode };
 
 function layoutDependencyGraph(nodes: Node<CardNodeData>[], edges: Edge[]) {
   const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: "TB", nodesep: 36, ranksep: 56 });
+  g.setGraph({ rankdir: "TB", nodesep: 40, ranksep: 70 });
   nodes.forEach((node) => g.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT }));
   edges.forEach((edge) => g.setEdge(edge.source, edge.target));
   dagre.layout(g);
