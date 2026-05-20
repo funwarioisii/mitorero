@@ -25,6 +25,7 @@ import {
   Background,
   Handle,
   MarkerType,
+  Panel,
   Position,
   ReactFlow,
   type Edge,
@@ -787,6 +788,26 @@ function DependencyTree({
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={16} size={1} color="#dfe5ea" />
+        <Panel position="bottom-left">
+          <div className="graph-legend" aria-label="Status legend">
+            <span className="graph-legend-item">
+              <span className="graph-legend-swatch status-todo" />
+              Todo
+            </span>
+            <span className="graph-legend-item">
+              <span className="graph-legend-swatch status-doing" />
+              Doing
+            </span>
+            <span className="graph-legend-item">
+              <span className="graph-legend-swatch status-done" />
+              Done
+            </span>
+            <span className="graph-legend-item">
+              <span className="graph-legend-swatch focused" />
+              This card
+            </span>
+          </div>
+        </Panel>
       </ReactFlow>
     </div>
   );
