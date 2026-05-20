@@ -565,6 +565,18 @@ button {
   border-color: #275f9f;
 }
 
+.rf-card-node.status-doing {
+  background: #e8f6ee;
+  border-color: #2d8a59;
+  color: #1f5d3d;
+}
+
+.rf-card-node.status-done {
+  background: #eef2f5;
+  border-color: #c8d2dc;
+  color: #8a97a3;
+}
+
 .rf-card-node.focused {
   background: #275f9f;
   border-color: #275f9f;

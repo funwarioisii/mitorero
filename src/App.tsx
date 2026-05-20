@@ -658,11 +658,13 @@ function moveByDropTarget(cards: Card[], cardId: string, overId: string): Card[]
 const NODE_WIDTH = 200;
 const NODE_HEIGHT = 60;
 
-type CardNodeData = { title: string; focused: boolean };
+type CardNodeData = { title: string; status: Status; focused: boolean };
 
 function CardNode({ data }: NodeProps<Node<CardNodeData>>) {
+  const classes = ["rf-card-node", `status-${data.status}`];
+  if (data.focused) classes.push("focused");
   return (
-    <div className={data.focused ? "rf-card-node focused" : "rf-card-node"}>
+    <div className={classes.join(" ")}>
       <Handle type="target" position={Position.Top} isConnectable={false} />
       <div className="rf-card-node-title">{data.title}</div>
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
@@ -728,7 +730,7 @@ function DependencyTree({
       .map((card) => ({
         id: card.id,
         type: "card",
-        data: { title: card.title, focused: card.id === focusedId },
+        data: { title: card.title, status: card.status, focused: card.id === focusedId },
         position: { x: 0, y: 0 },
       }));
 
