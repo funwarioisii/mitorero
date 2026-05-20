@@ -366,7 +366,15 @@ button {
 
 .modal-body.detail-view .description-field {
   flex: 1;
-  min-height: 220px;
+  min-height: 240px;
+}
+
+.modal-body.detail-view > .field {
+  flex-shrink: 0;
+}
+
+.modal-body.detail-view > .description-field {
+  flex-shrink: 1;
 }
 
 .modal-actions {
@@ -626,8 +634,9 @@ button {
 }
 
 .markdown-workspace {
-  display: block;
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
 }
@@ -640,8 +649,8 @@ button {
 .markdown-editor,
 .markdown-preview-pane {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 100%;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
