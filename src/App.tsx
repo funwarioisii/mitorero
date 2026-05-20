@@ -21,6 +21,18 @@ import { ClipboardList, GripVertical, Plus, RefreshCcw, Trash2, X } from "lucide
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import {
+  Background,
+  Handle,
+  MarkerType,
+  Position,
+  ReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import dagre from "@dagrejs/dagre";
 
 type Status = "todo" | "doing" | "done";
 
@@ -60,6 +72,7 @@ export default function App() {
     done: emptyDraft,
   });
   const [editing, setEditing] = useState<Card | null>(null);
+  const [modalView, setModalView] = useState<"detail" | "graph">("detail");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
@@ -97,6 +110,10 @@ export default function App() {
     return () => {
       document.body.classList.remove("modal-open");
     };
+  }, [editing]);
+
+  useEffect(() => {
+    if (!editing) setModalView("detail");
   }, [editing]);
 
   async function createCard(status: Status, event: FormEvent) {
@@ -274,153 +291,152 @@ export default function App() {
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setEditing(null)}>
           <form className="modal" onSubmit={updateCard} onMouseDown={(event) => event.stopPropagation()}>
             <div className="modal-header">
+              <div className="modal-tabs" role="tablist" aria-label="Modal view">
+                <button
+                  className={modalView === "detail" ? "modal-tab selected" : "modal-tab"}
+                  type="button"
+                  role="tab"
+                  aria-selected={modalView === "detail"}
+                  onClick={() => setModalView("detail")}
+                >
+                  Detail
+                </button>
+                <button
+                  className={modalView === "graph" ? "modal-tab selected" : "modal-tab"}
+                  type="button"
+                  role="tab"
+                  aria-selected={modalView === "graph"}
+                  onClick={() => setModalView("graph")}
+                >
+                  Graph
+                </button>
+              </div>
               <button className="icon-button" type="button" onClick={() => setEditing(null)} aria-label="Close">
                 <X size={18} />
               </button>
             </div>
-            <label className="field">
-              <span>ID</span>
-              <input value={editing.id} readOnly />
-            </label>
-            <label className="field">
-              <span>Title</span>
-              <input
-                value={editing.title}
-                onChange={(event) => setEditing({ ...editing, title: event.target.value })}
-                autoFocus
-              />
-            </label>
-            <div className="dependencies-grid">
-              <div className="field dependencies-field">
-                <span>Depends on</span>
-                <div className="dependency-list">
-                  {cards.filter((card) => card.id !== editing.id).length ? (
-                    cards
-                      .filter((card) => card.id !== editing.id)
-                      .map((card) => {
-                        const checked = editing.depends_on_ids.includes(card.id);
-                        return (
-                          <label key={card.id} className="dependency-option">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleDependency(card.id)}
-                            />
-                            <span>
-                              <button
-                                className="dependency-open"
-                                type="button"
-                                onClick={(event) => {
-                                  event.preventDefault();
-                                  setEditing(card);
-                                }}
-                              >
-                                {card.title}
-                              </button>
-                              <small>{card.status} · {card.id}</small>
-                            </span>
-                          </label>
-                        );
-                      })
-                  ) : (
-                    <p>No other cards</p>
-                  )}
-                </div>
-              </div>
-              <div className="field dependencies-field">
-                <span>Blocks</span>
-                <div className="dependency-list">
-                  {editing.blocked_by_ids.length ? (
-                    editing.blocked_by_ids.map((id) => {
-                      const card = cards.find((candidate) => candidate.id === id);
-                      return (
-                        <div key={id} className="dependency-option readonly">
-                          <span />
-                          <span>
-                            {card ? (
-                              <button
-                                className="dependency-open"
-                                type="button"
-                                onClick={() => setEditing(card)}
-                              >
-                                {card.title}
-                              </button>
-                            ) : (
-                              <strong>{id}</strong>
-                            )}
-                            <small>{card ? `${card.status} · ${card.id}` : id}</small>
-                          </span>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <p>No blocked cards</p>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="field description-field">
-              <div className="description-header">
-                <span>Description <em>Markdown</em></span>
-                <div className="description-toggle" role="tablist" aria-label="Description mode">
-                  <button
-                    className={descriptionMode === "edit" ? "selected" : ""}
-                    type="button"
-                    role="tab"
-                    aria-selected={descriptionMode === "edit"}
-                    onClick={() => setDescriptionMode("edit")}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className={descriptionMode === "preview" ? "selected" : ""}
-                    type="button"
-                    role="tab"
-                    aria-selected={descriptionMode === "preview"}
-                    onClick={() => setDescriptionMode("preview")}
-                  >
-                    Preview
-                  </button>
-                </div>
-              </div>
-              <div className={descriptionMode === "preview" ? "markdown-workspace previewing" : "markdown-workspace"}>
-                <label className="markdown-editor">
-                  <span>Edit</span>
-                  <textarea
-                    value={editing.description ?? ""}
-                    onChange={(event) => setEditing({ ...editing, description: event.target.value })}
-                    spellCheck={false}
+            {modalView === "detail" ? (
+              <div className="modal-body detail-view">
+                <label className="field">
+                  <span>ID</span>
+                  <input value={editing.id} readOnly />
+                </label>
+                <label className="field">
+                  <span>Title</span>
+                  <input
+                    value={editing.title}
+                    onChange={(event) => setEditing({ ...editing, title: event.target.value })}
+                    autoFocus
                   />
                 </label>
-                <section className="markdown-preview-pane" aria-label="Markdown preview">
-                  <span>Preview</span>
-                  <div className="markdown-preview">
-                    {editing.description?.trim() ? (
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{editing.description}</ReactMarkdown>
+                <div className="field dependencies-field">
+                  <span>Depends on</span>
+                  <div className="dependency-list">
+                    {cards.filter((card) => card.id !== editing.id).length ? (
+                      cards
+                        .filter((card) => card.id !== editing.id)
+                        .map((card) => {
+                          const checked = editing.depends_on_ids.includes(card.id);
+                          return (
+                            <label key={card.id} className="dependency-option">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleDependency(card.id)}
+                              />
+                              <span>
+                                <button
+                                  className="dependency-open"
+                                  type="button"
+                                  onClick={(event) => {
+                                    event.preventDefault();
+                                    setEditing(card);
+                                  }}
+                                >
+                                  {card.title}
+                                </button>
+                                <small>{card.status} · {card.id}</small>
+                              </span>
+                            </label>
+                          );
+                        })
                     ) : (
-                      <p className="preview-empty">No description</p>
+                      <p>No other cards</p>
                     )}
                   </div>
-                </section>
+                </div>
+                <div className="field description-field">
+                  <div className="description-header">
+                    <span>Description <em>Markdown</em></span>
+                    <div className="description-toggle" role="tablist" aria-label="Description mode">
+                      <button
+                        className={descriptionMode === "edit" ? "selected" : ""}
+                        type="button"
+                        role="tab"
+                        aria-selected={descriptionMode === "edit"}
+                        onClick={() => setDescriptionMode("edit")}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className={descriptionMode === "preview" ? "selected" : ""}
+                        type="button"
+                        role="tab"
+                        aria-selected={descriptionMode === "preview"}
+                        onClick={() => setDescriptionMode("preview")}
+                      >
+                        Preview
+                      </button>
+                    </div>
+                  </div>
+                  <div className={descriptionMode === "preview" ? "markdown-workspace previewing" : "markdown-workspace"}>
+                    <label className="markdown-editor">
+                      <span>Edit</span>
+                      <textarea
+                        value={editing.description ?? ""}
+                        onChange={(event) => setEditing({ ...editing, description: event.target.value })}
+                        spellCheck={false}
+                      />
+                    </label>
+                    <section className="markdown-preview-pane" aria-label="Markdown preview">
+                      <span>Preview</span>
+                      <div className="markdown-preview">
+                        {editing.description?.trim() ? (
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{editing.description}</ReactMarkdown>
+                        ) : (
+                          <p className="preview-empty">No description</p>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                </div>
+                <div className="field">
+                  <span>Status</span>
+                  <div className="status-options" role="radiogroup" aria-label="Status">
+                    {columns.map((column) => (
+                      <button
+                        key={column.status}
+                        className={editing.status === column.status ? "status-option selected" : "status-option"}
+                        type="button"
+                        role="radio"
+                        aria-checked={editing.status === column.status}
+                        onClick={() => setEditing({ ...editing, status: column.status })}
+                      >
+                        {column.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="field">
-              <span>Status</span>
-              <div className="status-options" role="radiogroup" aria-label="Status">
-                {columns.map((column) => (
-                  <button
-                    key={column.status}
-                    className={editing.status === column.status ? "status-option selected" : "status-option"}
-                    type="button"
-                    role="radio"
-                    aria-checked={editing.status === column.status}
-                    onClick={() => setEditing({ ...editing, status: column.status })}
-                  >
-                    {column.title}
-                  </button>
-                ))}
+            ) : (
+              <div className="modal-body graph-view">
+                <DependencyTree
+                  cards={cards}
+                  focusedId={editing.id}
+                  onSelect={(card) => setEditing(card)}
+                />
               </div>
-            </div>
+            )}
             <div className="modal-actions">
               <button className="danger-button" type="button" onClick={() => deleteCard(editing.id)}>
                 <Trash2 size={16} />
@@ -637,6 +653,141 @@ function moveByDropTarget(cards: Card[], cardId: string, overId: string): Card[]
 
   if (active.status === target.status && sourceIndex === position) return null;
   return optimisticMove(cards, active.id, target.status, position);
+}
+
+const NODE_WIDTH = 200;
+const NODE_HEIGHT = 60;
+
+type CardNodeData = { title: string; focused: boolean };
+
+function CardNode({ data }: NodeProps<Node<CardNodeData>>) {
+  return (
+    <div className={data.focused ? "rf-card-node focused" : "rf-card-node"}>
+      <Handle type="target" position={Position.Top} isConnectable={false} />
+      <div className="rf-card-node-title">{data.title}</div>
+      <Handle type="source" position={Position.Bottom} isConnectable={false} />
+    </div>
+  );
+}
+
+const nodeTypes = { card: CardNode };
+
+function layoutDependencyGraph(nodes: Node<CardNodeData>[], edges: Edge[]) {
+  const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
+  g.setGraph({ rankdir: "TB", nodesep: 40, ranksep: 70 });
+  nodes.forEach((node) => g.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT }));
+  edges.forEach((edge) => g.setEdge(edge.source, edge.target));
+  dagre.layout(g);
+
+  return {
+    nodes: nodes.map((node) => {
+      const pos = g.node(node.id);
+      return {
+        ...node,
+        targetPosition: Position.Top,
+        sourcePosition: Position.Bottom,
+        position: { x: pos.x - NODE_WIDTH / 2, y: pos.y - NODE_HEIGHT / 2 },
+      };
+    }),
+    edges,
+  };
+}
+
+function DependencyTree({
+  cards,
+  focusedId,
+  onSelect,
+}: {
+  cards: Card[];
+  focusedId: string;
+  onSelect: (card: Card) => void;
+}) {
+  const cardById = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
+
+  const component = useMemo(() => {
+    const visited = new Set<string>();
+    const queue: string[] = [focusedId];
+    while (queue.length) {
+      const id = queue.shift()!;
+      if (visited.has(id)) continue;
+      visited.add(id);
+      const card = cardById.get(id);
+      if (!card) continue;
+      for (const next of card.depends_on_ids) queue.push(next);
+      for (const next of card.blocked_by_ids) queue.push(next);
+    }
+    return visited;
+  }, [focusedId, cardById]);
+
+  const layouted = useMemo(() => {
+    if (component.size <= 1) return { nodes: [], edges: [] };
+
+    const rawNodes: Node<CardNodeData>[] = Array.from(component)
+      .map((id) => cardById.get(id))
+      .filter((card): card is Card => Boolean(card))
+      .map((card) => ({
+        id: card.id,
+        type: "card",
+        data: { title: card.title, focused: card.id === focusedId },
+        position: { x: 0, y: 0 },
+      }));
+
+    const rawEdges: Edge[] = [];
+    const seenEdges = new Set<string>();
+    for (const id of component) {
+      const card = cardById.get(id);
+      if (!card) continue;
+      for (const depId of card.depends_on_ids) {
+        if (!component.has(depId)) continue;
+        const edgeId = `${card.id}->${depId}`;
+        if (seenEdges.has(edgeId)) continue;
+        seenEdges.add(edgeId);
+        rawEdges.push({
+          id: edgeId,
+          source: card.id,
+          target: depId,
+          markerEnd: { type: MarkerType.ArrowClosed, color: "#7a8793" },
+          style: { stroke: "#7a8793", strokeWidth: 1.5 },
+        });
+      }
+    }
+
+    return layoutDependencyGraph(rawNodes, rawEdges);
+  }, [component, cardById, focusedId]);
+
+  const handleNodeClick = useCallback(
+    (_event: unknown, node: Node) => {
+      const card = cardById.get(node.id);
+      if (card) onSelect(card);
+    },
+    [cardById, onSelect],
+  );
+
+  if (component.size <= 1) {
+    return <p className="dependency-tree-empty">No dependency chain</p>;
+  }
+
+  return (
+    <div className="dependency-tree-graph">
+      <ReactFlow
+        key={focusedId}
+        nodes={layouted.nodes}
+        edges={layouted.edges}
+        nodeTypes={nodeTypes}
+        onNodeClick={handleNodeClick}
+        fitView
+        fitViewOptions={{ padding: 0.2 }}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable
+        minZoom={0.2}
+        maxZoom={2}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background gap={16} size={1} color="#dfe5ea" />
+      </ReactFlow>
+    </div>
+  );
 }
 
 function optimisticMove(cards: Card[], cardId: string, status: Status, position: number): Card[] {

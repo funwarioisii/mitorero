@@ -338,14 +338,43 @@ button {
   background: #ffffff;
   border-radius: 8px;
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.32);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
-  grid-template-rows: auto auto auto minmax(0, auto) minmax(220px, 1fr) auto auto;
   max-height: 94vh;
   min-height: 94vh;
   overflow: hidden;
   padding: 18px 20px;
   width: min(1280px, 96vw);
+}
+
+.modal-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.modal-body.detail-view {
+  overflow-y: auto;
+}
+
+.modal-body.graph-view {
+  overflow: hidden;
+}
+
+.modal-body.detail-view .description-field {
+  flex: 1;
+  min-height: 240px;
+}
+
+.modal-body.detail-view > .field {
+  flex-shrink: 0;
+}
+
+.modal-body.detail-view > .description-field {
+  flex-shrink: 1;
 }
 
 .modal-actions {
@@ -357,8 +386,40 @@ button {
 .modal-header {
   align-items: center;
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   min-height: 34px;
+}
+
+.modal-tabs {
+  background: #eef2f5;
+  border: 1px solid #cdd6df;
+  border-radius: 7px;
+  display: inline-grid;
+  gap: 4px;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 3px;
+}
+
+.modal-tab {
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: #526271;
+  font-size: 13px;
+  min-height: 28px;
+  min-width: 88px;
+  padding: 0 12px;
+}
+
+.modal-tab:hover {
+  color: #1f2933;
+}
+
+.modal-tab.selected {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+  color: #192026;
+  font-weight: 600;
 }
 
 .field {
@@ -382,7 +443,7 @@ button {
 .dependencies-grid {
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -457,6 +518,73 @@ button {
   margin-top: 2px;
 }
 
+.dependency-tree-graph {
+  background: #fbfcfd;
+  border: 1px solid #ccd5dd;
+  border-radius: 6px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.dependency-tree-graph > .react-flow {
+  height: auto !important;
+  inset: 0 !important;
+  position: absolute !important;
+  width: auto !important;
+}
+
+.dependency-tree-empty {
+  background: #ffffff;
+  border: 1px dashed #d7dde3;
+  border-radius: 6px;
+  color: #8a97a3;
+  font-size: 13px;
+  margin: 0;
+  padding: 10px;
+  text-align: center;
+}
+
+.rf-card-node {
+  background: #ffffff;
+  border: 1px solid #cdd6df;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  color: #192026;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.3;
+  max-width: 180px;
+  min-width: 120px;
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.rf-card-node:hover {
+  border-color: #275f9f;
+}
+
+.rf-card-node.focused {
+  background: #275f9f;
+  border-color: #275f9f;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.rf-card-node-title {
+  overflow-wrap: anywhere;
+}
+
+.dependency-tree-graph .react-flow__handle {
+  background: transparent;
+  border: 0;
+  height: 1px;
+  min-height: 0;
+  min-width: 0;
+  width: 1px;
+}
+
 .description-field {
   display: flex;
   flex-direction: column;
@@ -506,8 +634,9 @@ button {
 }
 
 .markdown-workspace {
-  display: block;
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
 }
@@ -520,8 +649,8 @@ button {
 .markdown-editor,
 .markdown-preview-pane {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 100%;
   min-height: 0;
   min-width: 0;
   overflow: hidden;

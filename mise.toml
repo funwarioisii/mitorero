@@ -2,3 +2,19 @@
 rust = "latest"
 node = "latest"
 pnpm = "latest"
+
+[tasks.build]
+description = "Verify: frontend build, Rust tests, Tauri debug bundle"
+run = [
+  "pnpm build",
+  "cargo test --manifest-path src-tauri/Cargo.toml",
+  "pnpm tauri build --debug --bundles app",
+]
+
+[tasks.install-app]
+description = "Build release app and install to /Applications/Mitorero.app"
+run = [
+  "pnpm tauri build --bundles app",
+  "rm -rf /Applications/Mitorero.app",
+  "cp -R src-tauri/target/release/bundle/macos/Mitorero.app /Applications/Mitorero.app",
+]
