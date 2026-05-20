@@ -21,6 +21,18 @@ import { ClipboardList, GripVertical, Plus, RefreshCcw, Trash2, X } from "lucide
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import {
+  Background,
+  Handle,
+  MarkerType,
+  Position,
+  ReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import dagre from "@dagrejs/dagre";
 
 type Status = "todo" | "doing" | "done";
 
@@ -616,6 +628,44 @@ function moveByDropTarget(cards: Card[], cardId: string, overId: string): Card[]
   return optimisticMove(cards, active.id, target.status, position);
 }
 
+const NODE_WIDTH = 180;
+const NODE_HEIGHT = 44;
+
+type CardNodeData = { title: string; focused: boolean };
+
+function CardNode({ data }: NodeProps<Node<CardNodeData>>) {
+  return (
+    <div className={data.focused ? "rf-card-node focused" : "rf-card-node"}>
+      <Handle type="target" position={Position.Top} isConnectable={false} />
+      <div className="rf-card-node-title">{data.title}</div>
+      <Handle type="source" position={Position.Bottom} isConnectable={false} />
+    </div>
+  );
+}
+
+const nodeTypes = { card: CardNode };
+
+function layoutDependencyGraph(nodes: Node<CardNodeData>[], edges: Edge[]) {
+  const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
+  g.setGraph({ rankdir: "TB", nodesep: 36, ranksep: 56 });
+  nodes.forEach((node) => g.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT }));
+  edges.forEach((edge) => g.setEdge(edge.source, edge.target));
+  dagre.layout(g);
+
+  return {
+    nodes: nodes.map((node) => {
+      const pos = g.node(node.id);
+      return {
+        ...node,
+        targetPosition: Position.Top,
+        sourcePosition: Position.Bottom,
+        position: { x: pos.x - NODE_WIDTH / 2, y: pos.y - NODE_HEIGHT / 2 },
+      };
+    }),
+    edges,
+  };
+}
+
 function DependencyTree({
   cards,
   focusedId,
@@ -642,88 +692,73 @@ function DependencyTree({
     return visited;
   }, [focusedId, cardById]);
 
-  const roots = useMemo(() => {
-    return Array.from(component)
+  const layouted = useMemo(() => {
+    if (component.size <= 1) return { nodes: [], edges: [] };
+
+    const rawNodes: Node<CardNodeData>[] = Array.from(component)
       .map((id) => cardById.get(id))
       .filter((card): card is Card => Boolean(card))
-      .filter((card) => card.blocked_by_ids.every((id) => !component.has(id)))
-      .sort((a, b) => a.title.localeCompare(b.title));
-  }, [component, cardById]);
+      .map((card) => ({
+        id: card.id,
+        type: "card",
+        data: { title: card.title, focused: card.id === focusedId },
+        position: { x: 0, y: 0 },
+      }));
+
+    const rawEdges: Edge[] = [];
+    const seenEdges = new Set<string>();
+    for (const id of component) {
+      const card = cardById.get(id);
+      if (!card) continue;
+      for (const depId of card.depends_on_ids) {
+        if (!component.has(depId)) continue;
+        const edgeId = `${card.id}->${depId}`;
+        if (seenEdges.has(edgeId)) continue;
+        seenEdges.add(edgeId);
+        rawEdges.push({
+          id: edgeId,
+          source: card.id,
+          target: depId,
+          markerEnd: { type: MarkerType.ArrowClosed, color: "#7a8793" },
+          style: { stroke: "#7a8793", strokeWidth: 1.5 },
+        });
+      }
+    }
+
+    return layoutDependencyGraph(rawNodes, rawEdges);
+  }, [component, cardById, focusedId]);
+
+  const handleNodeClick = useCallback(
+    (_event: unknown, node: Node) => {
+      const card = cardById.get(node.id);
+      if (card) onSelect(card);
+    },
+    [cardById, onSelect],
+  );
 
   if (component.size <= 1) {
     return <p className="dependency-tree-empty">No dependency chain</p>;
   }
 
   return (
-    <div className="dependency-tree">
-      {roots.map((root) => (
-        <DependencyTreeNode
-          key={root.id}
-          card={root}
-          cardById={cardById}
-          component={component}
-          focusedId={focusedId}
-          onSelect={onSelect}
-          path={new Set()}
-        />
-      ))}
-    </div>
-  );
-}
-
-function DependencyTreeNode({
-  card,
-  cardById,
-  component,
-  focusedId,
-  onSelect,
-  path,
-}: {
-  card: Card;
-  cardById: Map<string, Card>;
-  component: Set<string>;
-  focusedId: string;
-  onSelect: (card: Card) => void;
-  path: Set<string>;
-}) {
-  if (path.has(card.id)) {
-    return (
-      <div className="dep-tree-node">
-        <span className="dep-tree-title cycle">{card.title} ↻</span>
-      </div>
-    );
-  }
-  const nextPath = new Set(path);
-  nextPath.add(card.id);
-  const children = card.depends_on_ids
-    .filter((id) => component.has(id))
-    .map((id) => cardById.get(id))
-    .filter((c): c is Card => Boolean(c));
-
-  return (
-    <div className="dep-tree-node">
-      <button
-        type="button"
-        className={card.id === focusedId ? "dep-tree-title focused" : "dep-tree-title"}
-        onClick={() => onSelect(card)}
+    <div className="dependency-tree-graph">
+      <ReactFlow
+        key={focusedId}
+        nodes={layouted.nodes}
+        edges={layouted.edges}
+        nodeTypes={nodeTypes}
+        onNodeClick={handleNodeClick}
+        fitView
+        fitViewOptions={{ padding: 0.2 }}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable
+        minZoom={0.2}
+        maxZoom={2}
+        proOptions={{ hideAttribution: true }}
       >
-        {card.title}
-      </button>
-      {children.length ? (
-        <div className="dep-tree-children">
-          {children.map((child) => (
-            <DependencyTreeNode
-              key={child.id}
-              card={child}
-              cardById={cardById}
-              component={component}
-              focusedId={focusedId}
-              onSelect={onSelect}
-              path={nextPath}
-            />
-          ))}
-        </div>
-      ) : null}
+        <Background gap={16} size={1} color="#dfe5ea" />
+      </ReactFlow>
     </div>
   );
 }

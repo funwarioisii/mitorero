@@ -457,13 +457,12 @@ button {
   margin-top: 2px;
 }
 
-.dependency-tree {
-  background: #ffffff;
+.dependency-tree-graph {
+  background: #fbfcfd;
   border: 1px solid #ccd5dd;
   border-radius: 6px;
-  max-height: 132px;
-  overflow: auto;
-  padding: 8px 10px;
+  height: 240px;
+  overflow: hidden;
 }
 
 .dependency-tree-empty {
@@ -477,45 +476,43 @@ button {
   text-align: center;
 }
 
-.dep-tree-node {
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.dep-tree-children {
-  border-left: 1px dashed #c8d2dc;
-  margin-left: 8px;
-  padding-left: 12px;
-}
-
-.dep-tree-title {
-  background: transparent;
-  border: 0;
-  border-radius: 4px;
+.rf-card-node {
+  background: #ffffff;
+  border: 1px solid #cdd6df;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   color: #192026;
-  display: inline-block;
+  cursor: pointer;
   font-size: 13px;
-  line-height: 1.5;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  padding: 2px 6px;
-  text-align: left;
+  line-height: 1.3;
+  max-width: 180px;
+  min-width: 120px;
+  padding: 8px 10px;
+  text-align: center;
 }
 
-button.dep-tree-title:hover {
-  background: #e7edf2;
-  color: #275f9f;
+.rf-card-node:hover {
+  border-color: #275f9f;
 }
 
-.dep-tree-title.focused {
+.rf-card-node.focused {
   background: #275f9f;
+  border-color: #275f9f;
   color: #ffffff;
   font-weight: 600;
 }
 
-.dep-tree-title.cycle {
-  color: #8a97a3;
-  font-style: italic;
+.rf-card-node-title {
+  overflow-wrap: anywhere;
+}
+
+.dependency-tree-graph .react-flow__handle {
+  background: transparent;
+  border: 0;
+  height: 1px;
+  min-height: 0;
+  min-width: 0;
+  width: 1px;
 }
 
 .description-field {
