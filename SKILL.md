@@ -1,71 +1,41 @@
 ---
 name: mitorero
-description: Mitorero のセットアップ、起動、テスト、MCP 接続を行うときに使うスキル。Tauri React アプリ、ローカル SQLite 保存、desktop app 内蔵の Streamable HTTP MCP endpoint を扱う。
+description: Mitorero (ローカル Kanban app) を使うときのスキル。app 起動の確認、内蔵 MCP endpoint 経由での card 操作、依存関係の編集を扱う。開発者向け情報は CLAUDE.md にある。
 ---
 
 # Mitorero
 
-Mitorero は macOS ローカル専用・1人用の Kanban desktop app。Cloud 同期、
-ユーザー管理、workspace、共有、remote storage は持たない。MCP server は
-desktop app に内蔵されており、app が起動している間だけ使える。
+Mitorero は macOS ローカル専用・1人用の Kanban desktop app。Cloud 同期、user 管理、workspace、共有、remote storage は持たない。MCP server は desktop app に内蔵されており、app が起動している間だけ使える。
 
-## プロジェクト構成
+このスキルは Mitorero を「使う」ためのもの。Mitorero の開発 (build / test / install) については CLAUDE.md を参照する。
 
-- Frontend: React + TypeScript + Vite
-- Desktop shell: Tauri v2
-- Backend/data: Rust + SQLite
-- MCP transport: Streamable HTTP `http://127.0.0.1:46327/mcp`
-- Kanban model: board は 1 つだけ、列は `todo`, `doing`, `done` 固定
-- Card fields: `id`, `title`, `description`, `status`, `position`, `depends_on_ids`, `blocked_by_ids`, `created_at`, `updated_at`
-- 依存関係: `card_dependencies` table で「この Card が依存している Card」を保持する。
-  `blocked_by_ids` は `card_dependencies` から逆向きに算出する。
+## 前提
 
-重要なファイル:
+- Mitorero が `/Applications/Mitorero.app` に install 済みであること。
+- Mitorero が起動していること。
 
-- `src/App.tsx`: Kanban UI と drag/drop
-- `src-tauri/src/db.rs`: SQLite schema と Card 操作
-- `src-tauri/src/tauri_commands.rs`: UI から呼ぶ Tauri commands
-- `src-tauri/src/mcp.rs`: desktop app 内蔵 MCP HTTP endpoint と tools
-- `src-tauri/tauri.conf.json`: Tauri app 設定
+起動していない場合は Finder か Spotlight から `Mitorero.app` を開く。起動すると内蔵 MCP endpoint が `127.0.0.1:46327` で listen を始める。
 
-## セットアップ
+## Card のデータ構造
 
-リポジトリ root で実行する:
+Card が持つフィールド:
 
-```sh
-pnpm install
-```
+- `id`, `title`, `description`, `status`, `position`
+- `depends_on_ids`: この Card が依存している Card の ID 配列
+- `blocked_by_ids`: この Card に依存している Card の ID 配列 (派生値)
+- `created_at`, `updated_at`
 
-Rust dependencies が未取得の場合は、初回の Rust build/test 時に `cargo` が取得する。
-
-## Desktop App を起動する
-
-```sh
-pnpm tauri dev
-```
-
-期待する状態:
-
-- Vite が `http://localhost:1420/` で起動する。
-- Tauri が `mitorero` binary を起動する。
-- Desktop window が開く。
-- 内蔵 MCP endpoint が `http://127.0.0.1:46327/mcp` で listen する。
-
-もし `cargo run` が binary を選べないというエラーを出す場合は、
-`src-tauri/Cargo.toml` に次があるか確認する:
-
-```toml
-default-run = "mitorero"
-```
+`status` は `todo`, `doing`, `done` の 3 つだけ。自己依存と循環依存は reject される。
 
 ## MCP の使い方
 
-MCP は desktop app が起動中のときだけ使える。Streamable HTTP 対応の MCP client
-には次の URL を設定する:
+Streamable HTTP 対応の MCP client に次の URL を設定する:
 
 ```txt
 http://127.0.0.1:46327/mcp
 ```
+
+Endpoint は `127.0.0.1` だけに bind しているため、Mitorero が起動しているこの Mac からしか触れない。
 
 利用可能 tools:
 
@@ -76,7 +46,7 @@ http://127.0.0.1:46327/mcp
 - `move_card`
 - `set_card_dependencies`
 
-Endpoint の smoke test:
+### Endpoint の smoke test (list_cards)
 
 ```sh
 curl -sS -X POST http://127.0.0.1:46327/mcp \
@@ -98,7 +68,7 @@ curl -sS -X POST http://127.0.0.1:46327/mcp \
 }
 ```
 
-MCP 経由で Card を作る例:
+### Card を作る
 
 ```sh
 curl -sS -X POST http://127.0.0.1:46327/mcp \
@@ -109,7 +79,7 @@ curl -sS -X POST http://127.0.0.1:46327/mcp \
 
 その後 desktop UI で refresh すると Card が見える。
 
-依存関係を設定する例:
+### 依存関係を設定する
 
 ```sh
 curl -sS -X POST http://127.0.0.1:46327/mcp \
@@ -119,26 +89,3 @@ curl -sS -X POST http://127.0.0.1:46327/mcp \
 ```
 
 `set_card_dependencies` は対象 Card の依存先を丸ごと置き換える。空配列を渡すと依存なしになる。
-
-## 検証
-
-変更を返す前に、最低限これを実行する:
-
-```sh
-pnpm build
-cargo test --manifest-path src-tauri/Cargo.toml
-pnpm tauri build --debug --bundles app
-```
-
-ローカル開発の確認では `--bundles app` を使う。通常の開発では DMG bundling までは不要。
-
-## 保守方針
-
-- MCP tool の挙動は `src-tauri/src/db.rs` の DB layer を通す。MCP layer に保存ロジックを重複させない。
-- この app は local-only のままにする。user、workspace、auth、sync、cloud、sharing の抽象化を追加しない。
-- `status` は明示的な仕様変更がない限り `todo`, `doing`, `done` の 3 つだけにする。
-- Card 移動後は、各列の `position` が連番に正規化される状態を維持する。
-- タスク依存関係は `card_dependencies` を通す。`depends_on_ids` は「この Card が依存している Card ID」の配列。
-- `blocked_by_ids` は「この Card に依存している Card ID」の配列。保存値ではなく DB layer が返す派生値として扱う。
-- 自己依存と循環依存を許可しない。依存ロジックは DB layer で検証する。
-- MCP は必ず `127.0.0.1` に bind する。外部 network interface に公開しない。
