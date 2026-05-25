@@ -290,7 +290,11 @@ export default function App() {
 
       {editing ? (
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setEditing(null)}>
-          <form className="modal" onSubmit={updateCard} onMouseDown={(event) => event.stopPropagation()}>
+          <form
+            className={modalView === "graph" ? "modal graph-mode" : "modal detail-mode"}
+            onSubmit={updateCard}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <div className="modal-header">
               <div className="modal-tabs" role="tablist" aria-label="Modal view">
                 <button

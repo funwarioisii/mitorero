@@ -345,7 +345,14 @@ button {
   min-height: 94vh;
   overflow: hidden;
   padding: 18px 20px;
-  width: min(1280px, 96vw);
+}
+
+.modal.detail-mode {
+  width: min(820px, 95vw);
+}
+
+.modal.graph-mode {
+  width: 95vw;
 }
 
 .modal-body {
@@ -897,9 +904,11 @@ button {
     min-height: 360px;
   }
 
-  .modal {
+  .modal,
+  .modal.detail-mode,
+  .modal.graph-mode {
     min-height: 94vh;
-    width: 96vw;
+    width: 95vw;
   }
 
   .dependencies-grid {
