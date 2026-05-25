@@ -17,7 +17,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ClipboardList, GripVertical, Plus, RefreshCcw, Trash2, X } from "lucide-react";
+import { ClipboardList, GripVertical, Plus, RefreshCcw, Search, Trash2, X } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -76,10 +76,17 @@ export default function App() {
   const [modalView, setModalView] = useState<"detail" | "graph">("detail");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
-  const grouped = useMemo(() => groupCards(cards), [cards]);
+  const visibleCards = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return cards;
+    return cards.filter((card) => matchesSearch(card, query));
+  }, [cards, searchQuery]);
+  const grouped = useMemo(() => groupCards(visibleCards), [visibleCards]);
   const activeCard = activeId ? cards.find((card) => card.id === activeId) ?? null : null;
+  const matchCount = searchQuery.trim() ? visibleCards.length : null;
 
   const refresh = useCallback(async ({ showLoading = false }: { showLoading?: boolean } = {}) => {
     if (showLoading) setLoading(true);
@@ -245,6 +252,26 @@ export default function App() {
           <p>Local Kanban</p>
         </div>
         <div className="topbar-actions">
+          <div className="search-field">
+            <Search size={15} aria-hidden />
+            <input
+              type="search"
+              value={searchQuery}
+              placeholder="Search id / title / description"
+              onChange={(event) => setSearchQuery(event.target.value)}
+              aria-label="Search cards"
+            />
+            {searchQuery ? (
+              <button
+                className="search-clear"
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </div>
           <button className="toolbar-button" type="button" onClick={copyDailyMarkdown}>
             <ClipboardList size={17} />
             Copy Todo/Doing
@@ -261,6 +288,14 @@ export default function App() {
           <button type="button" onClick={() => setError(null)} aria-label="Dismiss">
             <X size={16} />
           </button>
+        </div>
+      ) : null}
+
+      {matchCount !== null ? (
+        <div className="search-summary" role="status">
+          {matchCount === 0
+            ? `No cards match "${searchQuery.trim()}"`
+            : `${matchCount} card${matchCount === 1 ? "" : "s"} match "${searchQuery.trim()}"`}
         </div>
       ) : null}
 
@@ -556,6 +591,14 @@ function CardView({
       </div>
     </article>
   );
+}
+
+function matchesSearch(card: Card, query: string): boolean {
+  if (!query) return true;
+  if (card.id.toLowerCase().startsWith(query)) return true;
+  if (card.title.toLowerCase().includes(query)) return true;
+  if (card.description?.toLowerCase().includes(query)) return true;
+  return false;
 }
 
 function sameIds(left: string[], right: string[]) {
